@@ -20,6 +20,7 @@ export class TablePartitionManagerService implements OnApplicationBootstrap {
     'channel_webhook_logs',
     'security_audit_logs',
     'inventory_movement_ledgers',
+    'bot_flow_execution_logs',
   ];
   private readonly MONTHS_AHEAD = 3;
 

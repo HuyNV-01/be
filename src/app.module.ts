@@ -15,7 +15,9 @@ import { envs } from './config/envs';
 import googleOauthConfig from './config/oauth/google-oauth.config';
 import { redisConfig, redisOption } from './config/redis/redis.config';
 import { TunnelGatewayModule } from './config/tunnel/tunnel.module';
+import { AiAgentBridgeModule } from './modules/ai-agent-bridge/ai-agent-bridge.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BotAutomationModule } from './modules/bot-automation/bot-automation.module';
 import { CatalogPosModule } from './modules/catalog-pos/catalog-pos.module';
 import { ChannelsModule } from './modules/channels/channels.module';
 import { ChatModule } from './modules/chat/chat.module';
@@ -23,9 +25,12 @@ import { ContactsModule } from './modules/contacts/contacts.module';
 import { CrmModule } from './modules/crm/crm.module';
 import { FilesModule } from './modules/files/files.module';
 import { IamModule } from './modules/iam/iam.module';
+import { LivestreamModule } from './modules/livestream/livestream.module';
 import { MailModule } from './modules/mail/mail.module';
 import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { OmsModule } from './modules/oms/oms.module';
+import { ProcurementFinanceModule } from './modules/procurement-finance/procurement-finance.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { TagsModule } from './modules/tags/tags.module';
 import { UserModule } from './modules/user/user.module';
@@ -73,6 +78,11 @@ import { parseExpiresIn } from './utils';
     ChatModule,
     ContactsModule,
     NotificationsModule,
+    OmsModule,
+    AiAgentBridgeModule,
+    BotAutomationModule,
+    LivestreamModule,
+    ProcurementFinanceModule,
   ],
   controllers: [AppController],
   providers: [AppService],

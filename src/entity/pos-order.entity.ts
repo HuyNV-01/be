@@ -529,4 +529,25 @@ export class PosOrderEntity extends BaseModel {
     default: null,
   })
   partialDeliveryInfoJson: PosOrderPartialDeliveryInfo | null;
+
+  @Column({
+    name: 'lead_collector_agent_id',
+    type: 'varchar',
+    length: 36,
+    nullable: true,
+    default: null,
+  })
+  leadCollectorAgentId: string | null;
+
+  @Column({ name: 'closer_agent_id', type: 'varchar', length: 36, nullable: true, default: null })
+  closerAgentId: string | null;
+
+  @Column({
+    name: 'return_shipping_fee_amount',
+    type: 'decimal',
+    precision: 15,
+    scale: 2,
+    default: 0,
+  })
+  returnShippingFeeAmount: number;
 }
