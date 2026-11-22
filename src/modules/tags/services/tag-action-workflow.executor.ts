@@ -10,6 +10,7 @@ import {
   CustomerTierEnum,
   CustomerWalletLedgerTypeEnum,
   CustomerWalletTransactionTypeEnum,
+  DomainEventTopicEnum,
   MembershipStatusEnum,
 } from 'src/common/enum';
 import { RealtimeEmitterService } from 'src/common/websocket/realtime-emitter.service';
@@ -75,7 +76,7 @@ export class TagActionWorkflowExecutor {
       Array.isArray(condition.interactionTypes) &&
       condition.interactionTypes.length > 0 &&
       conversation.interactionType &&
-      !condition.interactionTypes.includes(conversation.interactionType as any)
+      !condition.interactionTypes.includes(conversation.interactionType)
     ) {
       return false;
     }
@@ -95,6 +96,8 @@ export class TagActionWorkflowExecutor {
     actorUserId: string;
     recursionDepth: number;
     visitedEventKeys?: string[];
+    orderId?: string | null;
+    correlationId?: string;
   }): Promise<TagWorkflowExecutionSummary['executedActions']> {
     const results: TagWorkflowExecutionSummary['executedActions'] = [];
     const enabledActions = (params.actions || []).filter((a) => a && a.isEnabled !== false);
@@ -232,7 +235,7 @@ export class TagActionWorkflowExecutor {
 
           case 'SEND_QUICK_REPLY': {
             if (action.quickReplyTemplateId) {
-              this.eventEmitter.emit('tag.workflow.send_quick_reply', {
+              this.eventEmitter.emit(DomainEventTopicEnum.TAG_WORKFLOW_SEND_QUICK_REPLY, {
                 shopId: params.shopId,
                 conversationId: params.conversation.id,
                 quickReplyTemplateId: action.quickReplyTemplateId,
@@ -252,7 +255,7 @@ export class TagActionWorkflowExecutor {
 
           case 'ADD_INTERNAL_NOTE': {
             if (action.internalNoteText?.trim()) {
-              this.eventEmitter.emit('tag.workflow.add_internal_note', {
+              this.eventEmitter.emit(DomainEventTopicEnum.TAG_WORKFLOW_ADD_INTERNAL_NOTE, {
                 shopId: params.shopId,
                 conversationId: params.conversation.id,
                 noteText: action.internalNoteText.trim(),
@@ -275,7 +278,7 @@ export class TagActionWorkflowExecutor {
               ((action.addTagIds && action.addTagIds.length > 0) ||
                 (action.removeTagIds && action.removeTagIds.length > 0))
             ) {
-              this.eventEmitter.emit('tag.workflow.mutate_related_tags', {
+              this.eventEmitter.emit(DomainEventTopicEnum.TAG_WORKFLOW_MUTATE_RELATED_TAGS, {
                 shopId: params.shopId,
                 conversationId: params.conversation.id,
                 addTagIds: action.addTagIds || [],
@@ -296,7 +299,7 @@ export class TagActionWorkflowExecutor {
           case 'TRIGGER_CUSTOM_EVENT': {
             const eventKey = action.customEventKey?.trim();
             if (eventKey && !(params.visitedEventKeys || []).includes(eventKey)) {
-              this.eventEmitter.emit('custom.tag_event.dispatched', {
+              this.eventEmitter.emit(DomainEventTopicEnum.CUSTOM_TAG_EVENT_DISPATCHED, {
                 shopId: params.shopId,
                 eventKey,
                 conversationId: params.conversation.id,
@@ -384,6 +387,139 @@ export class TagActionWorkflowExecutor {
             break;
           }
 
+          // 7 hành động liên kết xuyên phân hệ được điều phối qua EventEmitter2 nhằm tránh circular DI
+          case 'TRIGGER_BOT_FLOW': {
+            if (action.targetFlowId) {
+              this.eventEmitter.emit('automation.action.trigger_bot_flow', {
+                shopId: params.shopId,
+                conversationId: params.conversation.id,
+                flowId: action.targetFlowId,
+                startNodeId: action.startNodeId,
+                correlationId: params.correlationId,
+                recursionDepth: params.recursionDepth + 1,
+              });
+              results.push({
+                actionId: action.id,
+                actionType: action.actionType,
+                status: 'EXECUTED',
+                detail: `Đã kích hoạt Botcake DAG Flow ${action.targetFlowId}`,
+              });
+            }
+            break;
+          }
+
+          case 'ENROLL_BOT_SEQUENCE': {
+            if (action.targetSequenceFlowId) {
+              this.eventEmitter.emit('automation.action.enroll_bot_sequence', {
+                shopId: params.shopId,
+                conversationId: params.conversation.id,
+                customerId: params.conversation.customerId,
+                flowId: action.targetSequenceFlowId,
+                actorUserId: params.actorUserId,
+              });
+              results.push({
+                actionId: action.id,
+                actionType: action.actionType,
+                status: 'EXECUTED',
+                detail: `Đã đưa hội thoại vào chuỗi chăm sóc ${action.targetSequenceFlowId}`,
+              });
+            }
+            break;
+          }
+
+          case 'CANCEL_BOT_SEQUENCE': {
+            this.eventEmitter.emit('automation.action.cancel_bot_sequence', {
+              shopId: params.shopId,
+              conversationId: params.conversation.id,
+              reason: action.cancelSequenceReason || `Hủy chuỗi tự động từ "${params.sourceLabel}"`,
+            });
+            results.push({
+              actionId: action.id,
+              actionType: action.actionType,
+              status: 'EXECUTED',
+              detail: 'Đã gửi lệnh hủy toàn bộ chuỗi chăm sóc đang chạy',
+            });
+            break;
+          }
+
+          case 'SET_AI_AGENT_MODE': {
+            if (action.aiHandlingMode) {
+              this.eventEmitter.emit('automation.action.set_ai_agent_mode', {
+                shopId: params.shopId,
+                conversationId: params.conversation.id,
+                aiHandlingMode: action.aiHandlingMode,
+              });
+              results.push({
+                actionId: action.id,
+                actionType: action.actionType,
+                status: 'EXECUTED',
+                detail: `Đã chuyển chế độ AI Agent sang ${action.aiHandlingMode}`,
+              });
+            }
+            break;
+          }
+
+          case 'DISPATCH_AI_AGENT_TASK': {
+            this.eventEmitter.emit('automation.action.dispatch_ai_agent_task', {
+              shopId: params.shopId,
+              conversationId: params.conversation.id,
+              connectionId: action.targetAiAgentConnectionId,
+              promptText:
+                action.aiTaskPrompt ||
+                params.conversation.lastMessage ||
+                `Xử lý yêu cầu từ "${params.sourceLabel}"`,
+            });
+            results.push({
+              actionId: action.id,
+              actionType: action.actionType,
+              status: 'EXECUTED',
+              detail: 'Đã gửi tác vụ tư vấn tới Local AI Agent',
+            });
+            break;
+          }
+
+          case 'SYNC_ORDER_TAG_AND_STATUS': {
+            if (
+              (action.orderTagLabels && action.orderTagLabels.length > 0) ||
+              action.targetOrderStatus
+            ) {
+              this.eventEmitter.emit('automation.action.sync_order_tag_and_status', {
+                shopId: params.shopId,
+                conversationId: params.conversation.id,
+                orderId: params.orderId || null,
+                orderTagLabels: action.orderTagLabels || [],
+                targetOrderStatus: action.targetOrderStatus,
+              });
+              results.push({
+                actionId: action.id,
+                actionType: action.actionType,
+                status: 'EXECUTED',
+                detail: 'Đã đồng bộ thẻ và trạng thái đơn hàng POS/OMS',
+              });
+            }
+            break;
+          }
+
+          case 'SEND_ZALO_ZNS_FALLBACK': {
+            if (action.znsTemplateId) {
+              this.eventEmitter.emit('automation.action.send_zalo_zns_fallback', {
+                shopId: params.shopId,
+                conversationId: params.conversation.id,
+                zaloZnsTemplateId: action.znsTemplateId,
+                znsTemplateData: action.znsTemplateParams || {},
+                messageText:
+                  action.internalNoteText || `Thông báo tự động từ "${params.sourceLabel}"`,
+              });
+              results.push({
+                actionId: action.id,
+                actionType: action.actionType,
+                status: 'EXECUTED',
+                detail: `Đã kích hoạt gửi thông báo Zalo ZNS (${action.znsTemplateId})`,
+              });
+            }
+            break;
+          }
+
           default:
             break;
         }
@@ -437,7 +573,6 @@ export class TagActionWorkflowExecutor {
           ? [...params.tag.onRemoveActionsJson]
           : [];
 
-    // Nếu Tag có liên kết trực tiếp tới các Sự kiện tùy chỉnh (`linkedEventKeysJson`) khi gắn Tag
     if (
       params.trigger === 'ON_APPLY' &&
       Array.isArray(params.tag.linkedEventKeysJson) &&

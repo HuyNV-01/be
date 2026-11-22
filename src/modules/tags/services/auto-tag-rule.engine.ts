@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 
+import { DomainEventTopicEnum, PosOrderStatusEnum } from 'src/common/enum';
 import { CustomTagEntity } from 'src/entity/custom-tag.entity';
 import { Repository } from 'typeorm';
 
@@ -10,9 +11,10 @@ import { TagEventOrchestratorService } from './tag-event-orchestrator.service';
 
 export interface AutoTagEventPayload {
   shopId: string;
-  conversationId: string;
+  conversationId?: string | null;
   messageContent?: string;
   actorUserId?: string;
+  isHistoricalBackfill?: boolean;
   payload?: Record<string, unknown>;
 }
 
@@ -39,10 +41,10 @@ export class AutoTagRuleEngine {
     systemEventTopic: string,
     payload: AutoTagEventPayload,
   ): Promise<void> {
-    if (!payload.shopId || !payload.conversationId) return;
+    // Bỏ qua sự kiện đồng bộ lịch sử 3 tháng để không gắn nhầm Tag hoặc kích hoạt workflow lên tin nhắn cũ
+    if (!payload.shopId || !payload.conversationId || payload.isHistoricalBackfill) return;
 
     try {
-      // 1. Chạy động cơ Sự kiện Tùy chỉnh Hai chiều mới (`TagEventDefinitionEntity`)
       await this.tagEventOrchestrator.dispatchEvent({
         shopId: payload.shopId,
         systemEventTopic,
@@ -54,7 +56,6 @@ export class AutoTagRuleEngine {
         recursionDepth: 0,
       });
 
-      // 2. Giữ nguyên tương thích ngược với cấu hình `autoRuleConfigJson` trên từng Tag
       const activeTags = await this.customTagRepo.find({
         where: { shopId: payload.shopId, isActive: true },
       });
@@ -96,42 +97,130 @@ export class AutoTagRuleEngine {
     }
   }
 
-  @OnEvent('chat.message.inbound')
+  @OnEvent(DomainEventTopicEnum.CHAT_MESSAGE_INBOUND, { async: true })
   async handleInboundMessageKeywords(payload: AutoTagEventPayload): Promise<void> {
-    await this.evaluateAndApplyTrigger('KEYWORD_MATCH', 'chat.message.inbound', payload);
+    await this.evaluateAndApplyTrigger(
+      'KEYWORD_MATCH',
+      DomainEventTopicEnum.CHAT_MESSAGE_INBOUND,
+      payload,
+    );
   }
 
-  @OnEvent('ner.phone.extracted')
+  @OnEvent(DomainEventTopicEnum.NER_PHONE_EXTRACTED, { async: true })
   async handlePhoneExtracted(payload: AutoTagEventPayload): Promise<void> {
-    await this.evaluateAndApplyTrigger('NER_PHONE_EXTRACTED', 'ner.phone.extracted', payload);
+    await this.evaluateAndApplyTrigger(
+      'NER_PHONE_EXTRACTED',
+      DomainEventTopicEnum.NER_PHONE_EXTRACTED,
+      payload,
+    );
   }
 
-  @OnEvent('ner.address.extracted')
+  @OnEvent(DomainEventTopicEnum.NER_ADDRESS_EXTRACTED, { async: true })
   async handleAddressExtracted(payload: AutoTagEventPayload): Promise<void> {
-    await this.evaluateAndApplyTrigger('NER_ADDRESS_EXTRACTED', 'ner.address.extracted', payload);
+    await this.evaluateAndApplyTrigger(
+      'NER_ADDRESS_EXTRACTED',
+      DomainEventTopicEnum.NER_ADDRESS_EXTRACTED,
+      payload,
+    );
   }
 
-  @OnEvent('pos.draft.created')
+  @OnEvent(DomainEventTopicEnum.POS_DRAFT_CREATED, { async: true })
   async handlePosDraftCreated(payload: AutoTagEventPayload): Promise<void> {
-    await this.evaluateAndApplyTrigger('POS_DRAFT_CREATED', 'pos.draft.created', payload);
+    await this.evaluateAndApplyTrigger(
+      'POS_DRAFT_CREATED',
+      DomainEventTopicEnum.POS_DRAFT_CREATED,
+      payload,
+    );
   }
 
-  @OnEvent('pos.order.created')
+  @OnEvent(DomainEventTopicEnum.POS_ORDER_CREATED, { async: true })
   async handlePosOrderCreated(payload: AutoTagEventPayload): Promise<void> {
-    await this.evaluateAndApplyTrigger('POS_ORDER_CONFIRMED', 'pos.order.created', payload);
+    await this.evaluateAndApplyTrigger(
+      'POS_ORDER_CONFIRMED',
+      DomainEventTopicEnum.POS_ORDER_CREATED,
+      payload,
+    );
   }
 
-  @OnEvent('payment.vietqr.confirmed')
-  async handleVietQrConfirmed(payload: AutoTagEventPayload): Promise<void> {
-    await this.evaluateAndApplyTrigger('VIETQR_PAID', 'payment.vietqr.confirmed', payload);
+  @OnEvent(DomainEventTopicEnum.POS_VIETQR_PAID, { async: true })
+  async handleVietQrPaid(payload: AutoTagEventPayload): Promise<void> {
+    await this.evaluateAndApplyTrigger(
+      'VIETQR_PAID',
+      DomainEventTopicEnum.POS_VIETQR_PAID,
+      payload,
+    );
   }
 
-  @OnEvent('carrier.delivery.failed')
+  // Duy trì tương thích ngược nếu một dịch vụ tích hợp cũ phát topic payment.vietqr.confirmed
+  @OnEvent('payment.vietqr.confirmed', { async: true })
+  async handleLegacyVietQrConfirmed(payload: AutoTagEventPayload): Promise<void> {
+    await this.evaluateAndApplyTrigger(
+      'VIETQR_PAID',
+      DomainEventTopicEnum.POS_VIETQR_PAID,
+      payload,
+    );
+  }
+
+  @OnEvent(DomainEventTopicEnum.CARRIER_DELIVERY_FAILED, { async: true })
   async handleCarrierDeliveryFailed(payload: AutoTagEventPayload): Promise<void> {
     await this.evaluateAndApplyTrigger(
       'CARRIER_DELIVERY_FAILED',
-      'carrier.delivery.failed',
+      DomainEventTopicEnum.CARRIER_DELIVERY_FAILED,
       payload,
     );
+  }
+
+  @OnEvent(DomainEventTopicEnum.OMS_ORDER_STATUS_CHANGED, { async: true })
+  async handleOmsOrderStatusChanged(payload: {
+    shopId: string;
+    conversationId?: string | null;
+    orderId?: string;
+    orderCode?: string;
+    fromStatus?: PosOrderStatusEnum;
+    toStatus?: PosOrderStatusEnum;
+    actorUserId?: string;
+  }): Promise<void> {
+    if (!payload.shopId || !payload.conversationId || !payload.toStatus) return;
+
+    try {
+      await this.tagEventOrchestrator.dispatchEvent({
+        shopId: payload.shopId,
+        systemEventTopic: DomainEventTopicEnum.OMS_ORDER_STATUS_CHANGED,
+        conversationId: payload.conversationId,
+        actorUserId: payload.actorUserId || 'SYSTEM_OMS_SYNC',
+        payload: {
+          orderId: payload.orderId,
+          orderCode: payload.orderCode,
+          fromStatus: payload.fromStatus,
+          toStatus: payload.toStatus,
+        },
+        source: `SYSTEM_TOPIC:${DomainEventTopicEnum.OMS_ORDER_STATUS_CHANGED}`,
+        recursionDepth: 0,
+      });
+
+      if (payload.toStatus === PosOrderStatusEnum.DELIVERY_FAILED_RESCUE) {
+        await this.evaluateAndApplyTrigger(
+          'CARRIER_DELIVERY_FAILED',
+          DomainEventTopicEnum.CARRIER_DELIVERY_FAILED,
+          {
+            shopId: payload.shopId,
+            conversationId: payload.conversationId,
+            actorUserId: payload.actorUserId,
+          },
+        );
+      } else if (payload.toStatus === PosOrderStatusEnum.CONFIRMED) {
+        await this.evaluateAndApplyTrigger(
+          'POS_ORDER_CONFIRMED',
+          DomainEventTopicEnum.POS_ORDER_CREATED,
+          {
+            shopId: payload.shopId,
+            conversationId: payload.conversationId,
+            actorUserId: payload.actorUserId,
+          },
+        );
+      }
+    } catch (err) {
+      this.logger.warn(`AutoTagRuleEngine OMS status sync warning: ${String(err)}`);
+    }
   }
 }

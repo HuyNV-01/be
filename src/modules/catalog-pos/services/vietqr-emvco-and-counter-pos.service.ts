@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 
 import {
@@ -6,6 +7,7 @@ import {
   AdsConversionPlatformEnum,
   CustomerWalletLedgerTypeEnum,
   CustomerWalletTransactionTypeEnum,
+  DomainEventTopicEnum,
   PosOrderPaymentStatusEnum,
   PosOrderStatusEnum,
 } from 'src/common/enum';
@@ -38,6 +40,7 @@ export class VietQrEmvcoAndCounterPosService {
     private readonly adsConversionSyncService: AdsConversionSyncService,
     private readonly notificationsService: NotificationsService,
     private readonly realtimeEmitter: RealtimeEmitterService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   private formatTlv(id: string, value: string): string {
@@ -237,6 +240,16 @@ export class VietQrEmvcoAndCounterPosService {
     }
 
     const savedOrder = await this.orderRepo.save(order);
+
+    this.eventEmitter.emit(DomainEventTopicEnum.POS_VIETQR_PAID, {
+      shopId,
+      orderId: savedOrder.id,
+      orderCode: savedOrder.orderCode,
+      conversationId: savedOrder.conversationId || null,
+      amount: Number(dto.paidAmountVnd || paidAmount || totalPayable),
+      customerName: savedOrder.customerName || 'Khách hàng VietQR',
+      bankTransactionId: txId,
+    });
 
     const overpaymentCreditedToWallet = Math.max(0, nextPaidTransfer - totalPayable);
     if (overpaymentCreditedToWallet > 0 && savedOrder.customerId) {

@@ -1,6 +1,7 @@
 import {
   AiHandlingModeEnum,
   ChannelTypeEnum,
+  ContentSentimentBandEnum,
   ConversationSupportStatusEnum,
   ConversationTypeEnum,
 } from 'src/common/enum';
@@ -11,6 +12,19 @@ import { ConversationParticipantEntity } from './conversation-participant.entity
 import { MessageEntity } from './message.entity';
 
 export type ConversationInteractionType = 'INBOX' | 'COMMENT' | 'LIVESTREAM' | 'MARKETPLACE';
+
+export interface ConversationContentSignals {
+  lastNormalizedText?: string;
+  detectedIntents: string[];
+  sentimentBand: ContentSentimentBandEnum;
+  hasPhonePattern: boolean;
+  hasAddressPattern: boolean;
+  hasExternalLink: boolean;
+  hasImageAttachment: boolean;
+  mentionedSkuCodes: string[];
+  lastMessageCharLength: number;
+  updatedAt: string;
+}
 
 export interface AccountabilityMilestoneItem {
   eventCode:
@@ -221,6 +235,9 @@ export class ConversationEntity extends BaseModel {
 
   @Column({ name: 'auto_translate_enabled', type: 'boolean', default: false })
   autoTranslateEnabled: boolean;
+
+  @Column({ name: 'content_signals_json', type: 'json', nullable: true, default: null })
+  contentSignalsJson: ConversationContentSignals | null;
 
   @OneToMany(() => ConversationParticipantEntity, (p) => p.conversation)
   participants: ConversationParticipantEntity[];

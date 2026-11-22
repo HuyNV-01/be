@@ -131,6 +131,9 @@ export interface MessageMetadata {
   platformEditedExternalId?: string | null;
   platformEditSyncedAt?: string;
   platformErrorMessage?: string | null;
+  sentByBotFlowId?: string;
+  sentByAiAgentId?: string;
+  sentByTagWorkflow?: string;
   buyerDeliveredAt?: string | null;
   buyerReadAt?: string | null;
   platformSeenSyncedAt?: string | null;

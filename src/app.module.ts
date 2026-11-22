@@ -17,6 +17,7 @@ import { redisConfig, redisOption } from './config/redis/redis.config';
 import { TunnelGatewayModule } from './config/tunnel/tunnel.module';
 import { AiAgentBridgeModule } from './modules/ai-agent-bridge/ai-agent-bridge.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { AutomationOrchestrationModule } from './modules/automation-orchestration/automation-orchestration.module';
 import { BotAutomationModule } from './modules/bot-automation/bot-automation.module';
 import { CatalogPosModule } from './modules/catalog-pos/catalog-pos.module';
 import { ChannelsModule } from './modules/channels/channels.module';
@@ -83,6 +84,7 @@ import { parseExpiresIn } from './utils';
     BotAutomationModule,
     LivestreamModule,
     ProcurementFinanceModule,
+    AutomationOrchestrationModule,
   ],
   controllers: [AppController],
   providers: [AppService],

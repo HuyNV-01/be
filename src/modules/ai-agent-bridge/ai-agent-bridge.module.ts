@@ -10,6 +10,7 @@ import { PosOrderEntity } from 'src/entity/pos-order.entity';
 import { ProductVariantEntity } from 'src/entity/product-variant.entity';
 import { WarehouseStockItemEntity } from 'src/entity/warehouse-stock-item.entity';
 import { IamModule } from 'src/modules/iam/iam.module';
+import { TagsModule } from 'src/modules/tags/tags.module';
 
 import { AiAgentBridgeController } from './ai-agent-bridge.controller';
 import { AiAgentBridgeGateway } from './ai-agent-bridge.gateway';
@@ -19,6 +20,7 @@ import { AiAgentBridgeService } from './services/ai-agent-bridge.service';
 @Module({
   imports: [
     IamModule,
+    TagsModule,
     TypeOrmModule.forFeature([
       AiAgentConnectionEntity,
       AiKnowledgeDocumentEntity,

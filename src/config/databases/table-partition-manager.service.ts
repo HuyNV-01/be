@@ -21,6 +21,7 @@ export class TablePartitionManagerService implements OnApplicationBootstrap {
     'security_audit_logs',
     'inventory_movement_ledgers',
     'bot_flow_execution_logs',
+    'automation_execution_traces',
   ];
   private readonly MONTHS_AHEAD = 3;
 

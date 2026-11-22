@@ -134,7 +134,10 @@ export class DeliveryTrustScoreService {
     rawPhone: string;
     phoneMasked?: string | null;
     phoneSearchHash?: string | null;
+    phoneGlobalHash?: string | null;
+    excludeShopId?: string | null;
     customerId?: string | null;
+    enablePublicWebRiskLookup?: boolean;
     config?: Partial<CrmTrustAndIndustryConfig> | null;
     decryptedCustomApiKey?: string | null;
     bypassCache?: boolean;

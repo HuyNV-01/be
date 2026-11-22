@@ -1,8 +1,9 @@
-import { ShopBusinessCategoryEnum } from 'src/common/enum';
+import { ProductIndustryTypeEnum, ShopBusinessCategoryEnum } from 'src/common/enum';
 import { ChannelTypeEnum, RoutingStrategyEnum } from 'src/common/enum/permission.enum';
 import { Column, Entity, Index } from 'typeorm';
 
 import { BaseModel } from './base-model';
+import { type ProductFreeGiftRuleItem } from './product.entity';
 
 export interface CommissionSplitConfig {
   leadCollectorWeight: number;
@@ -14,6 +15,95 @@ export interface MarketplaceSyncConfig {
   autoReserveStockOnMarketplaceOrder: boolean;
   safetyBufferStockQty: number;
   pushAvailableStockToShopeeTikTok: boolean;
+}
+
+export interface SellerAdvisorFieldOption {
+  value: string;
+  label: string;
+}
+
+export interface SellerAdvisorFieldSchema {
+  fieldKey: string;
+  label: string;
+  unit?: string;
+  fieldType: 'NUMBER' | 'SELECT' | 'TEXT';
+  placeholder?: string;
+  defaultValue?: number | string;
+  min?: number;
+  max?: number;
+  options?: SellerAdvisorFieldOption[];
+  nerAutoFillField?: 'heightCm' | 'weightKg' | null;
+}
+
+export interface SellerAdvisorRuleRow {
+  ruleId: string;
+  recommendedResultCode: string;
+  fitNote: string;
+  numericRanges?: Record<string, { min: number; max: number }>;
+  exactMatches?: Record<string, string>;
+  linkedSkuKeyword?: string;
+}
+
+export interface SellerCategoryBlueprintItem {
+  categoryId: string;
+  code: string;
+  name: string;
+  badgeLabel: string;
+  iconEmoji: string;
+  industryType: ProductIndustryTypeEnum;
+  defaultUnitName: string;
+  attributeAxis1Name: string;
+  attributeAxis1SampleValues: string[];
+  attributeAxis2Name: string;
+  attributeAxis2SampleValues: string[];
+  requiresSerialImei: boolean;
+  defaultWarrantyMonths: number;
+  requiresBatchExpiry: boolean;
+  defaultShelfLifeMonths: number;
+  defaultStorageCondition: string | null;
+  defaultMaxDiscountPercent: number;
+  enableAdvisorInPos: boolean;
+  advisorTitle: string;
+  advisorFields: SellerAdvisorFieldSchema[];
+  advisorRules: SellerAdvisorRuleRow[];
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export interface SellerVietQrBankConfig {
+  bankBin: string;
+  bankShortName: string;
+  accountNumber: string;
+  accountName: string;
+  transferPrefix: string;
+  autoConfirmWebhookEnabled: boolean;
+}
+
+export interface ShopCatalogAndPosConfig {
+  categories: SellerCategoryBlueprintItem[];
+  freeGiftRules: ProductFreeGiftRuleItem[];
+  vietQrBankConfig: SellerVietQrBankConfig;
+  autoSeedDemoCatalogWhenEmpty: boolean;
+  hasInitializedDefaultCatalog: boolean;
+  updatedAt?: string;
+}
+
+export interface OrderStatusTagMappingRule {
+  addTagIds?: string[];
+  removeTagIds?: string[];
+  orderTagLabels?: string[];
+  triggerBotFlowId?: string | null;
+  zaloZnsTemplateId?: string | null;
+  isEnabled?: boolean;
+}
+
+export interface ShopAutomationGovernanceConfig {
+  humanOverrideCooldownMinutes: number;
+  maxAutomationRecursionDepth: number;
+  pauseBotTagIds: string[];
+  pauseAiTagIds: string[];
+  orderStatusToTagMappingJson: Record<string, OrderStatusTagMappingRule>;
+  updatedAt?: string;
 }
 
 /**
@@ -151,4 +241,20 @@ export class ShopWorkspaceEntity extends BaseModel {
     default: null,
   })
   crmTrustAndIndustryConfigJson: CrmTrustAndIndustryConfig | null;
+
+  @Column({
+    name: 'catalog_and_pos_config_json',
+    type: 'json',
+    nullable: true,
+    default: null,
+  })
+  catalogAndPosConfigJson: ShopCatalogAndPosConfig | null;
+
+  @Column({
+    name: 'automation_governance_config_json',
+    type: 'json',
+    nullable: true,
+    default: null,
+  })
+  automationGovernanceConfigJson: ShopAutomationGovernanceConfig | null;
 }

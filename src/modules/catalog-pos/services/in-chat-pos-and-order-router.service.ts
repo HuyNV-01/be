@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 
 import {
@@ -8,6 +9,7 @@ import {
   CustomerWalletLedgerTypeEnum,
   CustomerWalletTransactionTypeEnum,
   DiscountApprovalStatusEnum,
+  DomainEventTopicEnum,
   MembershipStatusEnum,
   NotificationResourceTypeEnum,
   NotificationTypeEnum,
@@ -77,6 +79,7 @@ export class InChatPosAndOrderRouterService {
     private readonly adsConversionSyncService: AdsConversionSyncService,
     private readonly notificationsService: NotificationsService,
     private readonly realtimeEmitter: RealtimeEmitterService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   private generateOrderCode(suffix = ''): string {
@@ -872,6 +875,22 @@ export class InChatPosAndOrderRouterService {
         })
         .catch(() => null);
     }
+
+    const eventTopic =
+      primaryOrder.status === PosOrderStatusEnum.DRAFT
+        ? DomainEventTopicEnum.POS_DRAFT_CREATED
+        : DomainEventTopicEnum.POS_ORDER_CREATED;
+
+    this.eventEmitter.emit(eventTopic, {
+      shopId,
+      conversationId: dto.conversationId || primaryOrder.conversationId || null,
+      orderId: primaryOrder.id,
+      orderCode: primaryOrder.orderCode,
+      customerId: customer?.id || null,
+      totalPayableAmount: primaryOrder.totalPayableAmount,
+      status: primaryOrder.status,
+      actorUserId,
+    });
 
     return {
       primaryOrder,

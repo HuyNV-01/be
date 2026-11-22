@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 
+import { DomainEventTopicEnum } from 'src/common/enum';
 import { RealtimeEmitterService } from 'src/common/websocket/realtime-emitter.service';
 import { SOCKET_CONFIG } from 'src/config/websocket/socket.config';
 import { ConversationEntity } from 'src/entity/conversation.entity';
@@ -21,6 +23,7 @@ export class ConversationTaggingService {
     private readonly conversationRepo: Repository<ConversationEntity>,
     private readonly realtimeEmitter: RealtimeEmitterService,
     private readonly tagWorkflowExecutor: TagActionWorkflowExecutor,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   async toggleConversationTag(params: {
@@ -121,6 +124,25 @@ export class ConversationTaggingService {
         SOCKET_CONFIG.events.OMNICHANNEL_INBOX.TAGS_UPDATED,
         payload,
       );
+    }
+
+    if (addedTagId) {
+      this.eventEmitter.emit(DomainEventTopicEnum.TAG_ASSIGNED, {
+        shopId: params.shopId,
+        conversationId: params.conversationId,
+        tagId: addedTagId,
+        tagName: targetTag.name,
+        actorUserId: params.actorUserId,
+      });
+    }
+    for (const remId of removedTagIds) {
+      this.eventEmitter.emit(DomainEventTopicEnum.TAG_REMOVED, {
+        shopId: params.shopId,
+        conversationId: params.conversationId,
+        tagId: remId,
+        tagName: remId === targetTag.id ? targetTag.name : undefined,
+        actorUserId: params.actorUserId,
+      });
     }
 
     const workflowSummary = await this.tagWorkflowExecutor.executeTagWorkflows({

@@ -16,6 +16,20 @@ export interface AiAgentRuntimeTelemetry {
   lastErrorMessage: string | null;
 }
 
+export interface AiAgentRoutingPolicy {
+  allowedChannelIds?: string[];
+  allowedTagIds?: string[];
+  blockedTagIds?: string[];
+  activeHoursSchedule?: {
+    timezone?: string;
+    startHour?: number;
+    endHour?: number;
+    daysOfWeek?: number[];
+  } | null;
+  escalationTagId?: string | null;
+  maxConsecutiveAutopilotTurns?: number;
+}
+
 @Entity('ai_agent_connections')
 @Index('idx_ai_agent_shop_status', ['shopId', 'status'])
 @Index('uq_ai_agent_key_hash', ['agentKeyHash'], { unique: true })
@@ -78,4 +92,7 @@ export class AiAgentConnectionEntity extends BaseModel {
 
   @Column({ name: 'telemetry_json', type: 'json', nullable: true, default: null })
   telemetryJson: AiAgentRuntimeTelemetry | null;
+
+  @Column({ name: 'routing_policy_json', type: 'json', nullable: true, default: null })
+  routingPolicyJson: AiAgentRoutingPolicy | null;
 }

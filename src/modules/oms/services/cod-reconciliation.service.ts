@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 
 import {
@@ -7,6 +8,7 @@ import {
   CustomerTierEnum,
   CustomerWalletLedgerTypeEnum,
   CustomerWalletTransactionTypeEnum,
+  DomainEventTopicEnum,
   PosOrderStatusEnum,
 } from 'src/common/enum';
 import { RealtimeEmitterService } from 'src/common/websocket/realtime-emitter.service';
@@ -37,6 +39,7 @@ export class CodReconciliationService {
     @InjectRepository(CustomerWalletLedgerEntity)
     private readonly walletLedgerRepo: Repository<CustomerWalletLedgerEntity>,
     private readonly realtimeEmitter: RealtimeEmitterService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   public async createAndAnalyzeReconciliationBatch(params: {
@@ -404,6 +407,15 @@ export class CodReconciliationService {
         settledNetAmount,
       },
     );
+
+    this.eventEmitter.emit(DomainEventTopicEnum.OMS_COD_BATCH_RECONCILED, {
+      shopId: params.shopId,
+      batchId: batch.id,
+      batchCode: batch.batchCode,
+      carrierCode: batch.carrierCode,
+      netSettledAmount: settledNetAmount,
+      settledOrdersCount,
+    });
 
     return {
       batch,

@@ -143,5 +143,10 @@ export const SOCKET_CONFIG = {
       INSTANT_THERMAL_PRINT_JOB: 'live:instant_thermal_print_job',
       LUCKY_WHEEL_WINNER: 'live:lucky_wheel_winner',
     },
+    AUTOMATION: {
+      RULE_EXECUTED: 'automation:rule_executed',
+      HUMAN_OVERRIDE_ACTIVE: 'automation:human_override_active',
+      ORDER_TAG_SYNCED: 'automation:order_tag_synced',
+    },
   },
 } as const;

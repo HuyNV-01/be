@@ -22,6 +22,7 @@ import {
   ConversationSupportStatusEnum,
   ConversationTypeEnum,
   DataScopeEnum,
+  DomainEventTopicEnum,
   GroupRoleEnum,
   MediaTypeEnum,
   MembershipStatusEnum,
@@ -555,6 +556,21 @@ export class ChatService {
           this.logger.warn(
             `[sendMessage] Outbound platform dispatch warning: ${String(dispatchErr)}`,
           );
+        });
+      }
+
+      const isAutomatedMessage = Boolean(
+        dto.metadata?.sentByBotFlowId ||
+          dto.metadata?.sentByAiAgentId ||
+          dto.metadata?.sentByTagWorkflow,
+      );
+      if (!isInternalNoteMsg && !isAutomatedMessage && conversation?.shopId) {
+        // Kích hoạt cơ chế Human-Override Cooldown để Bot và AI Autopilot nhường quyền cho Sale
+        this.eventEmitter.emit(DomainEventTopicEnum.CHAT_MESSAGE_OUTBOUND_BY_HUMAN, {
+          shopId: conversation.shopId,
+          conversationId: dto.conversationId,
+          senderId,
+          messageId: savedMessage.id,
         });
       }
 

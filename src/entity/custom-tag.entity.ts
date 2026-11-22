@@ -1,3 +1,4 @@
+import { AiHandlingModeEnum, PosOrderStatusEnum } from 'src/common/enum';
 import { Column, Entity, Index } from 'typeorm';
 
 import { BaseModel } from './base-model';
@@ -22,7 +23,14 @@ export type TagWorkflowActionType =
   | 'AUTO_ADD_OR_REMOVE_TAGS'
   | 'CALL_WEBHOOK'
   | 'TRIGGER_CUSTOM_EVENT'
-  | 'EMIT_SOCKET_ALERT';
+  | 'EMIT_SOCKET_ALERT'
+  | 'TRIGGER_BOT_FLOW'
+  | 'ENROLL_BOT_SEQUENCE'
+  | 'CANCEL_BOT_SEQUENCE'
+  | 'SET_AI_AGENT_MODE'
+  | 'DISPATCH_AI_AGENT_TASK'
+  | 'SYNC_ORDER_TAG_AND_STATUS'
+  | 'SEND_ZALO_ZNS_FALLBACK';
 
 export interface TagWorkflowActionItem {
   id: string;
@@ -44,6 +52,18 @@ export interface TagWorkflowActionItem {
   customEventKey?: string;
   customEventPayload?: Record<string, unknown>;
   alertMessage?: string;
+  // Các trường tùy chọn phục vụ 7 hành động liên kết Botcake, AI Agent, POS/OMS và Zalo ZNS
+  targetFlowId?: string;
+  startNodeId?: string;
+  targetSequenceFlowId?: string;
+  cancelSequenceReason?: string;
+  aiHandlingMode?: AiHandlingModeEnum;
+  targetAiAgentConnectionId?: string;
+  aiTaskPrompt?: string;
+  orderTagLabels?: string[];
+  targetOrderStatus?: PosOrderStatusEnum;
+  znsTemplateId?: string;
+  znsTemplateParams?: Record<string, string | number>;
 }
 
 export interface TagWorkflowExecutionCondition {

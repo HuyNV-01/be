@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 
+import { DomainEventTopicEnum } from 'src/common/enum';
 import { AiSandboxToolNameEnum } from 'src/common/enum/ai-agent-bridge.enum';
 import { AiAgentConnectionEntity } from 'src/entity/ai-agent-connection.entity';
 import { ConversationEntity } from 'src/entity/conversation.entity';
@@ -10,6 +11,7 @@ import { CustomerProfileEntity } from 'src/entity/customer-profile.entity';
 import { PosOrderEntity } from 'src/entity/pos-order.entity';
 import { ProductVariantEntity } from 'src/entity/product-variant.entity';
 import { WarehouseStockItemEntity } from 'src/entity/warehouse-stock-item.entity';
+import { ConversationTaggingService } from 'src/modules/tags/services/conversation-tagging.service';
 import { ILike, In, Repository } from 'typeorm';
 
 @Injectable()
@@ -30,6 +32,7 @@ export class AgentToolSandboxService {
     @InjectRepository(CustomTagEntity)
     private readonly tagRepo: Repository<CustomTagEntity>,
     private readonly eventEmitter: EventEmitter2,
+    private readonly conversationTaggingService: ConversationTaggingService,
   ) {}
 
   /**
@@ -271,7 +274,7 @@ export class AgentToolSandboxService {
     const items = Array.isArray(args.items) ? args.items : [];
     const note = String(args.note ?? 'Khởi tạo nháp bởi Local AI Agent');
 
-    this.eventEmitter.emit('ai.pos_draft_cart.prepared', {
+    this.eventEmitter.emit(DomainEventTopicEnum.AI_POS_DRAFT_CART_PREPARED, {
       shopId,
       conversationId,
       items,
@@ -302,18 +305,14 @@ export class AgentToolSandboxService {
       return { assigned: false, reason: `Tag "${tagName}" not found` };
     }
 
-    const currentTags = Array.isArray(conv.activeTagIdsJson) ? conv.activeTagIdsJson : [];
-    if (!currentTags.includes(tag.id)) {
-      conv.activeTagIdsJson = [...currentTags, tag.id];
-      await this.conversationRepo.save(conv);
-      this.eventEmitter.emit('tag.assigned', {
-        shopId,
-        conversationId: conv.id,
-        tagId: tag.id,
-        tagName: tag.name,
-        source: 'LOCAL_AI_AGENT',
-      });
-    }
+    // Ủy quyền qua ConversationTaggingService để đảm bảo nhóm loại trừ và kích hoạt đủ TagActionWorkflowExecutor
+    await this.conversationTaggingService.toggleConversationTag({
+      shopId,
+      conversationId: conv.id,
+      tagId: tag.id,
+      actorUserId: 'LOCAL_AI_AGENT',
+      forceState: 'ADD',
+    });
 
     return { assigned: true, tagId: tag.id, tagName: tag.name };
   }
